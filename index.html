@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Math Buddy MVP</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <section class="card hero">
+        <h1>Math Buddy</h1>
+        <p>
+          Friendly GCSE-style practice with adaptive questions, clear solutions,
+          and progress tracking.
+        </p>
+        <p><a href="/admin.html" target="_blank" rel="noreferrer">Open admin dashboard</a></p>
+      </section>
+
+      <section class="card signin">
+        <h2>Student (Optional account)</h2>
+        <form id="signin-form">
+          <label for="student-name">Student name</label>
+          <input id="student-name" type="text" placeholder="e.g. Maya" required />
+          <label for="student-email">Email</label>
+          <input id="student-email" type="email" placeholder="you@example.com" required />
+          <label for="student-password">Password</label>
+          <input id="student-password" type="password" minlength="8" required />
+          <div class="actions">
+            <button type="submit">Sign in</button>
+            <button id="guest-btn" type="button" class="secondary">Use without sign-in</button>
+            <button id="signup-btn" type="button" class="secondary">Create account</button>
+            <button id="logout-btn" type="button" class="secondary">Log out</button>
+          </div>
+        </form>
+        <p id="active-student">No active student yet.</p>
+      </section>
+
+      <section class="card setup">
+        <h2>Start Session</h2>
+        <form id="setup-form">
+          <div class="form-grid">
+            <label for="year">Year</label>
+            <select id="year" required>
+              <option value="">Select year</option>
+              <option value="7">Year 7</option>
+              <option value="8">Year 8</option>
+              <option value="9">Year 9</option>
+              <option value="10">Year 10</option>
+              <option value="11">Year 11 (GCSE)</option>
+            </select>
+
+            <label for="subject">Subject</label>
+            <select id="subject" required>
+              <option value="">Select subject</option>
+              <option value="maths">Maths</option>
+            </select>
+
+            <label for="mode">Session type</label>
+            <select id="mode">
+              <option value="practice">Practice</option>
+              <option value="exam">Exam</option>
+            </select>
+
+            <label for="tier">GCSE level</label>
+            <select id="tier">
+              <option value="mixed">Mixed (foundation + higher)</option>
+              <option value="higher">Higher focus</option>
+              <option value="foundation">Foundation focus</option>
+            </select>
+
+            <label for="focus">Question style</label>
+            <select id="focus">
+              <option value="mixed">Mixed</option>
+              <option value="word">Word problems first</option>
+              <option value="core">Core skills first</option>
+            </select>
+
+            <label for="topic">Topic</label>
+            <select id="topic">
+              <option value="mixed">Mixed topics</option>
+              <option value="Algebra">Algebra</option>
+              <option value="Percentages">Percentages</option>
+              <option value="Ratio">Ratio</option>
+              <option value="Area">Area</option>
+              <option value="Probability">Probability</option>
+              <option value="Fractions">Fractions</option>
+              <option value="Sequences">Sequences</option>
+              <option value="Pythagoras">Pythagoras</option>
+              <option value="Inequalities">Inequalities</option>
+              <option value="Linear Graphs">Linear Graphs</option>
+              <option value="Simultaneous Equations">Simultaneous Equations</option>
+              <option value="Quadratics">Quadratics</option>
+              <option value="Trigonometry">Trigonometry</option>
+              <option value="Circle Theorems">Circle Theorems</option>
+            </select>
+
+            <label for="timer-mode">Timer</label>
+            <select id="timer-mode">
+              <option value="recommended">Recommended</option>
+              <option value="off">Off</option>
+              <option value="custom">Custom seconds</option>
+            </select>
+
+            <label for="custom-seconds">Custom seconds</label>
+            <input id="custom-seconds" type="number" min="30" max="900" value="120" />
+
+            <label for="explain-level">Explanation</label>
+            <select id="explain-level">
+              <option value="simple">Simple</option>
+              <option value="detailed">Detailed tutor mode</option>
+            </select>
+          </div>
+
+          <label class="inline">
+            <input id="add-mode" type="checkbox" />
+            Guided hint steps in detailed explanations
+          </label>
+
+          <label for="api-url">Question API URL (optional)</label>
+          <input
+            id="api-url"
+            type="url"
+            placeholder="https://your-api.example.com/questions"
+          />
+
+          <button type="submit">Start Session</button>
+        </form>
+        <p id="network-status"></p>
+        <p id="adaptive-note"></p>
+      </section>
+
+      <section class="card question hidden" id="question-card">
+        <div class="question-meta">
+          <span id="question-topic"></span>
+          <span id="question-difficulty"></span>
+        </div>
+        <p id="exam-status"></p>
+        <p id="timer-display"></p>
+        <h2 id="question-text">Question text</h2>
+        <label for="answer-input">Your answer</label>
+        <input id="answer-input" type="text" autocomplete="off" />
+        <div class="actions">
+          <button id="check-answer" type="button">Check answer</button>
+          <button id="next-question" type="button" class="secondary">Next question</button>
+        </div>
+        <p id="feedback"></p>
+      </section>
+
+      <section class="card solution hidden" id="solution-card">
+        <h3>Help</h3>
+        <div class="actions">
+          <button id="show-answer" type="button" class="secondary">Show final answer only</button>
+          <button id="show-solution" type="button" class="secondary">Show worked solution</button>
+          <button id="show-explanation" type="button" class="secondary">Explain like a tutor</button>
+          <button id="next-hint" type="button" class="secondary">Next hint step</button>
+        </div>
+        <p id="answer-only"></p>
+        <ol id="solution-steps"></ol>
+        <p id="tutor-explanation"></p>
+        <div id="visual-aid"></div>
+        <label for="voice-select">Voice</label>
+        <select id="voice-select"></select>
+        <div class="actions">
+          <button id="speak-solution" type="button" class="secondary">Play voice explanation</button>
+          <button id="stop-solution" type="button" class="secondary">Stop voice</button>
+        </div>
+      </section>
+
+      <section class="card history">
+        <h3>Recent questions (last 5)</h3>
+        <div id="history-list"></div>
+      </section>
+
+      <section class="card progress" id="progress-card">
+        <h3>Progress</h3>
+        <div class="stats">
+          <p>Attempted: <strong id="attempted-count">0</strong></p>
+          <p>Correct: <strong id="correct-count">0</strong></p>
+          <p>Accuracy: <strong id="accuracy-rate">0%</strong></p>
+        </div>
+        <h4>Topic strength</h4>
+        <div id="topic-bars"></div>
+      </section>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

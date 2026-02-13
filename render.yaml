@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: math-buddy
+    env: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: 4567
+      - key: ADMIN_KEY
+        sync: false
+    disk:
+      name: math-buddy-data
+      mountPath: /app/data
+      sizeGB: 1

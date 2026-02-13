@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Math Buddy Admin</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <section class="card">
+        <h1>Math Buddy Admin</h1>
+        <p>Monitor sign-ins and app usage.</p>
+        <form id="admin-form">
+          <label for="admin-key">Admin key</label>
+          <input id="admin-key" type="password" required />
+          <div class="actions">
+            <button type="submit">Load dashboard</button>
+            <button id="refresh-btn" type="button" class="secondary">Refresh now</button>
+          </div>
+        </form>
+        <p id="admin-status"></p>
+      </section>
+
+      <section class="card">
+        <h2>Summary</h2>
+        <div class="stats">
+          <p>Total users: <strong id="users-count">0</strong></p>
+          <p>Total attempts: <strong id="attempts-count">0</strong></p>
+          <p>Overall accuracy: <strong id="overall-accuracy">0%</strong></p>
+          <p>Attempts today: <strong id="attempts-today">0</strong></p>
+          <p>Accuracy today: <strong id="accuracy-today">0%</strong></p>
+          <p>Active sessions: <strong id="active-sessions-count">0</strong></p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Active Sessions</h2>
+        <div id="active-sessions-list"></div>
+      </section>
+
+      <section class="card">
+        <h2>Top Users</h2>
+        <div id="top-users-list"></div>
+      </section>
+
+      <section class="card">
+        <h2>Recent Attempts</h2>
+        <div id="recent-attempts-list"></div>
+      </section>
+    </main>
+    <script src="admin.js"></script>
+  </body>
+</html>
