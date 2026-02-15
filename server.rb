@@ -854,11 +854,14 @@ def next_question_for(user_id:, year:, subject:, focus:, mode:, tier:, topic:, d
   weak = weakest_topic(user_id)
   recent_wrong = recent_wrong_counts(user_id, 20)
   hot_wrong_topic = recent_wrong.max_by { |_k, v| v }&.first
-  chosen_topic = hot_wrong_topic if hot_wrong_topic && topics.include?(hot_wrong_topic) && rand < 0.5
-  chosen_topic = weak if weak && topics.include?(weak) && rand < 0.35
+  if topic == "mixed"
+    chosen_topic = hot_wrong_topic if hot_wrong_topic && topics.include?(hot_wrong_topic) && rand < 0.5
+    chosen_topic = weak if weak && topics.include?(weak) && rand < 0.35
+  end
 
   external_pool = filtered_external.select { |q| q[:topic] == chosen_topic }
-  local_pool = local_candidates.select { |t| t[:topic] == chosen_topic }
+  topic_scoped_local = local_candidates.select { |t| t[:topic] == chosen_topic }
+  local_pool = topic_scoped_local.dup
   seen_keys = recent_template_keys(user_id, 8)
   last_key = seen_keys.first
   seen_fps = recent_prompt_fingerprints(user_id, 12)
@@ -880,7 +883,7 @@ def next_question_for(user_id:, year:, subject:, focus:, mode:, tier:, topic:, d
 
   filtered_external_pool = external_pool.reject { |q| seen_fps.include?(prompt_fingerprint(q[:prompt])) }
   external_pool = filtered_external_pool unless filtered_external_pool.empty?
-  local_pool = local_candidates if local_pool.empty?
+  local_pool = topic_scoped_local if local_pool.empty?
 
   chosen =
     if !external_pool.empty? && rand < 0.65

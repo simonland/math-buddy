@@ -1,6 +1,22 @@
 const API_BASE = "";
 const TOKEN_KEY = "math-buddy-token-v1";
 const MODE_KEY = "math-buddy-auth-mode-v1";
+const TOPIC_RULES = {
+  Algebra: { minYear: 9, tiers: ["foundation"] },
+  Percentages: { minYear: 9, tiers: ["foundation"] },
+  Ratio: { minYear: 9, tiers: ["foundation"] },
+  Area: { minYear: 9, tiers: ["foundation"] },
+  Probability: { minYear: 9, tiers: ["foundation"] },
+  Fractions: { minYear: 9, tiers: ["foundation"] },
+  Sequences: { minYear: 9, tiers: ["foundation"] },
+  Pythagoras: { minYear: 9, tiers: ["foundation"] },
+  Inequalities: { minYear: 9, tiers: ["foundation"] },
+  "Linear Graphs": { minYear: 9, tiers: ["foundation"] },
+  "Simultaneous Equations": { minYear: 9, tiers: ["higher"] },
+  Quadratics: { minYear: 10, tiers: ["higher"] },
+  Trigonometry: { minYear: 10, tiers: ["higher"] },
+  "Circle Theorems": { minYear: 10, tiers: ["higher"] },
+};
 
 const state = {
   token: localStorage.getItem(TOKEN_KEY) || "",
@@ -83,6 +99,7 @@ const els = {
 bindEvents();
 initVoiceOptions();
 hydrate();
+syncTopicOptions();
 
 function bindEvents() {
   els.signinForm.addEventListener("submit", (event) => {
@@ -96,41 +113,49 @@ function bindEvents() {
 
   els.setupForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!state.token) {
-      await ensureGuestSession();
+    setNetworkStatus("Starting session...");
+    try {
       if (!state.token) {
-        setNetworkStatus("Could not start session.");
+        await ensureGuestSession();
+        if (!state.token) {
+          setNetworkStatus("Could not start session.");
+          return;
+        }
+      }
+
+      const year = Number(els.year.value || 9);
+      if (![9, 10, 11].includes(year)) {
+        setNetworkStatus("Please select year 9, 10, or 11.");
         return;
       }
+
+      state.profile = {
+        year,
+        subject: els.subject.value || "maths",
+        focus: els.focus.value || "mixed",
+        topic: els.topic.value || "mixed",
+        mode: els.mode.value || "practice",
+        tier: els.tier.value || "mixed",
+        difficulty: els.difficulty.value || "adaptive",
+      };
+
+      state.session.mode = els.mode.value || "practice";
+      state.session.examIndex = 0;
+      state.session.timerMode = els.timerMode.value || "recommended";
+      state.session.customSeconds = Number(els.customSeconds.value || 120);
+
+      state.settings.explain_level = els.explainLevel.value || "simple";
+      state.settings.question_api_url = els.apiUrl.value.trim();
+
+      await saveSettings();
+      await loadNextQuestion();
+    } catch {
+      setNetworkStatus("Could not start session. Refresh and try again.");
     }
-
-    const year = Number(els.year.value);
-    if (![9, 10, 11].includes(year)) {
-      setNetworkStatus("Please select year 9, 10, or 11.");
-      return;
-    }
-
-    state.profile = {
-      year,
-      subject: els.subject.value,
-      focus: els.focus.value,
-      topic: els.topic.value,
-      mode: els.mode.value,
-      tier: els.tier.value,
-      difficulty: els.difficulty.value,
-    };
-
-    state.session.mode = els.mode.value;
-    state.session.examIndex = 0;
-    state.session.timerMode = els.timerMode.value;
-    state.session.customSeconds = Number(els.customSeconds.value || 120);
-
-    state.settings.explain_level = els.explainLevel.value;
-    state.settings.question_api_url = els.apiUrl.value.trim();
-
-    await saveSettings();
-    await loadNextQuestion();
   });
+
+  els.year.addEventListener("change", () => syncTopicOptions());
+  els.tier.addEventListener("change", () => syncTopicOptions());
 
   els.checkAnswer.addEventListener("click", () => submitAttempt(false));
   els.nextQuestion.addEventListener("click", () => loadNextQuestion());
@@ -294,6 +319,7 @@ async function ensureGuestSession(force = false) {
 function applySettingsToUI() {
   els.explainLevel.value = state.settings.explain_level || "simple";
   els.apiUrl.value = state.settings.question_api_url || "";
+  syncTopicOptions();
 }
 
 async function saveSettings() {
@@ -756,6 +782,40 @@ function endExamMessage() {
 
 function setNetworkStatus(text) {
   els.networkStatus.textContent = text;
+}
+
+function syncTopicOptions() {
+  const year = Number(els.year.value || 9);
+  const tier = els.tier.value || "mixed";
+  const selected = els.topic.value || "mixed";
+
+  const allowed = Object.entries(TOPIC_RULES)
+    .filter(([, rule]) => {
+      if (year < rule.minYear) return false;
+      if (tier === "mixed") return true;
+      return rule.tiers.includes(tier);
+    })
+    .map(([name]) => name)
+    .sort();
+
+  els.topic.innerHTML = "";
+  const mixedOpt = document.createElement("option");
+  mixedOpt.value = "mixed";
+  mixedOpt.textContent = "Mixed topics";
+  els.topic.appendChild(mixedOpt);
+
+  allowed.forEach((name) => {
+    const opt = document.createElement("option");
+    opt.value = name;
+    opt.textContent = name;
+    els.topic.appendChild(opt);
+  });
+
+  if (["mixed", ...allowed].includes(selected)) {
+    els.topic.value = selected;
+  } else {
+    els.topic.value = "mixed";
+  }
 }
 
 async function apiGet(path) {
