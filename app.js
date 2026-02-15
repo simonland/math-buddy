@@ -7,7 +7,6 @@ const state = {
   user: null,
   settings: {
     explain_level: "simple",
-    add_mode: false,
     question_api_url: "",
   },
   profile: null,
@@ -23,7 +22,6 @@ const state = {
     timerLeft: 0,
     timerId: null,
   },
-  hintIndex: 0,
   history: [],
 };
 
@@ -44,10 +42,10 @@ const els = {
   topic: document.getElementById("topic"),
   mode: document.getElementById("mode"),
   tier: document.getElementById("tier"),
+  difficulty: document.getElementById("difficulty"),
   timerMode: document.getElementById("timer-mode"),
   customSeconds: document.getElementById("custom-seconds"),
   explainLevel: document.getElementById("explain-level"),
-  addMode: document.getElementById("add-mode"),
   apiUrl: document.getElementById("api-url"),
   networkStatus: document.getElementById("network-status"),
   adaptiveNote: document.getElementById("adaptive-note"),
@@ -67,7 +65,6 @@ const els = {
   showAnswer: document.getElementById("show-answer"),
   showSolution: document.getElementById("show-solution"),
   showExplanation: document.getElementById("show-explanation"),
-  nextHint: document.getElementById("next-hint"),
   answerOnly: document.getElementById("answer-only"),
   solutionSteps: document.getElementById("solution-steps"),
   tutorExplanation: document.getElementById("tutor-explanation"),
@@ -107,13 +104,20 @@ function bindEvents() {
       }
     }
 
+    const year = Number(els.year.value);
+    if (![9, 10, 11].includes(year)) {
+      setNetworkStatus("Please select year 9, 10, or 11.");
+      return;
+    }
+
     state.profile = {
-      year: Number(els.year.value),
+      year,
       subject: els.subject.value,
       focus: els.focus.value,
       topic: els.topic.value,
       mode: els.mode.value,
       tier: els.tier.value,
+      difficulty: els.difficulty.value,
     };
 
     state.session.mode = els.mode.value;
@@ -122,7 +126,6 @@ function bindEvents() {
     state.session.customSeconds = Number(els.customSeconds.value || 120);
 
     state.settings.explain_level = els.explainLevel.value;
-    state.settings.add_mode = els.addMode.checked;
     state.settings.question_api_url = els.apiUrl.value.trim();
 
     await saveSettings();
@@ -133,25 +136,20 @@ function bindEvents() {
   els.nextQuestion.addEventListener("click", () => loadNextQuestion());
 
   els.showAnswer.addEventListener("click", () => showAnswerOnly());
-  els.showSolution.addEventListener("click", () => showWorkedSolution(false));
+  els.showSolution.addEventListener("click", () => showWorkedSolution());
   els.showExplanation.addEventListener("click", () => showTutorExplanation());
-  els.nextHint.addEventListener("click", () => showWorkedSolution(true));
 
   els.speakSolution.addEventListener("click", () => speakCurrentSolution());
   els.stopSolution.addEventListener("click", () => window.speechSynthesis.cancel());
 
   window.speechSynthesis.onvoiceschanged = () => initVoiceOptions();
 
-  // Fallback click delegation so help buttons still work even if direct listeners are lost.
   document.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
     if (target.id === "show-explanation") {
       event.preventDefault();
       showTutorExplanation();
-    } else if (target.id === "next-hint") {
-      event.preventDefault();
-      showWorkedSolution(true);
     }
   });
 }
@@ -171,7 +169,10 @@ async function hydrate() {
   }
 
   state.user = me.data.user;
-  state.settings = me.data.settings;
+  state.settings = {
+    explain_level: me.data.settings?.explain_level || "simple",
+    question_api_url: me.data.settings?.question_api_url || "",
+  };
   applySettingsToUI();
   renderSignedIn();
   await refreshProgress();
@@ -183,6 +184,11 @@ async function signUp() {
   const email = els.studentEmail.value.trim();
   const password = els.studentPassword.value;
 
+  if (!name || !email || password.length < 8) {
+    setNetworkStatus("Create account needs name, email, and password (8+ chars).");
+    return;
+  }
+
   const result = await apiPost("/api/auth/signup", { name, email, password }, false);
   if (!result.ok) {
     setNetworkStatus(result.error || "Sign-up failed");
@@ -193,17 +199,22 @@ async function signUp() {
   localStorage.setItem(TOKEN_KEY, state.token);
   localStorage.setItem(MODE_KEY, "account");
   state.user = result.data.user;
-  state.settings = { explain_level: "simple", add_mode: false, question_api_url: "" };
+  state.settings = { explain_level: "simple", question_api_url: "" };
   applySettingsToUI();
   renderSignedIn();
   await refreshProgress();
   await refreshHistory();
-  setNetworkStatus("Account created.");
+  setNetworkStatus("Account created and signed in.");
 }
 
 async function signIn() {
   const email = els.studentEmail.value.trim();
   const password = els.studentPassword.value;
+
+  if (!email || !password) {
+    setNetworkStatus("Sign in needs email and password.");
+    return;
+  }
 
   const result = await apiPost("/api/auth/login", { email, password }, false);
   if (!result.ok) {
@@ -218,7 +229,10 @@ async function signIn() {
 
   const me = await apiGet("/api/me");
   if (me.ok) {
-    state.settings = me.data.settings;
+    state.settings = {
+      explain_level: me.data.settings?.explain_level || "simple",
+      question_api_url: me.data.settings?.question_api_url || "",
+    };
     applySettingsToUI();
   }
 
@@ -279,14 +293,13 @@ async function ensureGuestSession(force = false) {
 
 function applySettingsToUI() {
   els.explainLevel.value = state.settings.explain_level || "simple";
-  els.addMode.checked = Boolean(state.settings.add_mode);
   els.apiUrl.value = state.settings.question_api_url || "";
 }
 
 async function saveSettings() {
   const payload = {
     explain_level: state.settings.explain_level,
-    add_mode: Boolean(state.settings.add_mode),
+    add_mode: false,
     question_api_url: state.settings.question_api_url,
   };
   const result = await apiPost("/api/settings", payload);
@@ -310,6 +323,7 @@ async function loadNextQuestion() {
     topic: state.profile.topic,
     mode: state.profile.mode,
     tier: state.profile.tier,
+    difficulty: state.profile.difficulty,
   });
 
   const result = await apiGet(`/api/questions/next?${qs.toString()}`);
@@ -322,7 +336,6 @@ async function loadNextQuestion() {
   state.currentQuestion = q;
   state.currentServedId = q.served_question_id;
   state.currentQuestionStartedAt = Date.now();
-  state.hintIndex = 0;
 
   els.questionCard.classList.remove("hidden");
   els.solutionCard.classList.remove("hidden");
@@ -389,14 +402,17 @@ async function submitAttempt(timedOut) {
   state.currentQuestion.explanation = data.explanation || "";
   state.currentQuestion.correct_answer = data.correct_answer;
 
-  if (!data.correct || state.settings.explain_level === "detailed" || state.settings.add_mode) {
-    showTutorExplanation();
-  }
+  showAnswerOnly();
+  showWorkedSolution();
+  showTutorExplanation();
 
   if (data.progress) {
     renderProgress(data.progress);
   } else {
     await refreshProgress();
+  }
+  if (data.learning_note) {
+    els.adaptiveNote.textContent = data.learning_note;
   }
   await refreshHistory();
 
@@ -451,33 +467,19 @@ function showAnswerOnly() {
   els.answerOnly.textContent = `Final answer: ${answer}`;
 }
 
-function showWorkedSolution(chunked) {
+function showWorkedSolution() {
   if (!state.currentQuestion) {
-    els.tutorExplanation.textContent = "Start a question first, then use hint steps.";
+    els.tutorExplanation.textContent = "Start a question first, then view the worked solution.";
     return;
   }
   const steps = Array.isArray(state.currentQuestion.steps) ? state.currentQuestion.steps : [];
 
   if (!steps.length) {
-    if (chunked) {
-      const draft = buildHintDraft();
-      renderSteps(draft.slice(0, Math.min(draft.length, state.hintIndex + 1)));
-      state.hintIndex = Math.min(draft.length, state.hintIndex + 1);
-    } else {
-      els.solutionSteps.innerHTML = "<li>Solve or submit once to unlock worked steps.</li>";
-    }
+    els.solutionSteps.innerHTML = "<li>Solve or submit once to unlock worked steps.</li>";
     return;
   }
 
-  if (!chunked || !state.settings.add_mode) {
-    renderSteps(steps);
-    state.hintIndex = steps.length;
-    renderVisualAid();
-    return;
-  }
-
-  state.hintIndex = Math.min(steps.length, state.hintIndex + 1);
-  renderSteps(steps.slice(0, state.hintIndex));
+  renderSteps(steps);
   renderVisualAid();
 }
 
@@ -497,24 +499,13 @@ function showTutorExplanation() {
   }
   const brief = state.currentQuestion.explanation || "No explanation available yet.";
   const detailed = `${brief}\n\nTutor mode:\n1) Identify what is asked.\n2) Choose method/formula.\n3) Solve in small steps.\n4) Check if answer makes sense.`;
-  const wantsDetail = state.settings.explain_level === "detailed" || state.settings.add_mode;
+  const wantsDetail = state.settings.explain_level === "detailed";
   els.tutorExplanation.textContent = wantsDetail ? detailed : brief;
   renderVisualAid();
 }
 
-function buildHintDraft() {
-  const text = state.currentQuestion?.prompt || "";
-  return [
-    "Read the question and underline what is asked.",
-    "List known numbers/values from the question.",
-    "Choose the formula or method that matches the topic.",
-    "Solve one step at a time and keep units consistent.",
-    `Check if your final answer fits the question: ${text.slice(0, 90)}...`,
-  ];
-}
-
 function renderVisualAid() {
-  if (!state.currentQuestion || state.settings.explain_level !== "detailed") {
+  if (!state.currentQuestion) {
     els.visualAid.innerHTML = "";
     return;
   }
@@ -535,14 +526,14 @@ function renderVisualAid() {
     return;
   }
 
-  if (topic.includes("area")) {
+  if (topic.includes("area") || topic.includes("pythagoras") || topic.includes("trigonometry")) {
     els.visualAid.innerHTML = `
       <svg class="visual-svg" viewBox="0 0 420 160" xmlns="http://www.w3.org/2000/svg">
         <polygon points="70,120 320,120 170,30" fill="#d8ebff" stroke="#4d6c91" stroke-width="2"/>
         <line x1="170" y1="30" x2="170" y2="120" stroke="#e36b6b" stroke-dasharray="4,4" />
         <text x="140" y="20" font-size="14" fill="#1b2533">height</text>
         <text x="170" y="140" font-size="14" fill="#1b2533">base</text>
-        <text x="10" y="150" font-size="14" fill="#1b2533">Area = (base x height) / 2</text>
+        <text x="10" y="150" font-size="14" fill="#1b2533">Use the right formula, then substitute values.</text>
       </svg>
     `;
     return;
@@ -561,8 +552,21 @@ function renderVisualAid() {
     return;
   }
 
-  els.visualAid.innerHTML =
-    "<p>Visual hint: list the known values, write the formula, then solve line by line.</p>";
+  if (topic.includes("linear graphs") || topic.includes("sequences")) {
+    els.visualAid.innerHTML = `
+      <svg class="visual-svg" viewBox="0 0 420 160" xmlns="http://www.w3.org/2000/svg">
+        <line x1="30" y1="130" x2="390" y2="130" stroke="#546b8a" />
+        <line x1="30" y1="20" x2="30" y2="130" stroke="#546b8a" />
+        <line x1="40" y1="120" x2="360" y2="40" stroke="#e37b6d" stroke-width="2"/>
+        <text x="365" y="42" font-size="12" fill="#1b2533">trend</text>
+        <text x="10" y="16" font-size="12" fill="#1b2533">y</text>
+        <text x="395" y="146" font-size="12" fill="#1b2533">x</text>
+      </svg>
+    `;
+    return;
+  }
+
+  els.visualAid.innerHTML = "<p>Visual hint: list known values, choose the formula, then solve step by step.</p>";
 }
 
 function speakCurrentSolution() {
@@ -570,7 +574,6 @@ function speakCurrentSolution() {
   window.speechSynthesis.cancel();
 
   const text = buildTutorNarration();
-
   const utter = new SpeechSynthesisUtterance(text);
   const selected = pickVoice();
   if (selected) {
@@ -586,14 +589,18 @@ function speakCurrentSolution() {
 
 function buildTutorNarration() {
   const q = state.currentQuestion || {};
-  const steps = Array.isArray(q.steps) && q.steps.length ? q.steps : buildHintDraft();
+  const steps = Array.isArray(q.steps) && q.steps.length
+    ? q.steps
+    : [
+        "Read the question and identify what is given.",
+        "Choose the method that matches this topic.",
+        "Solve line by line and check the final answer.",
+      ];
   const intro = `Let's solve this together. ${q.prompt || ""}`;
   const strategy = q.explanation
     ? `Strategy: ${q.explanation}`
     : "Strategy: identify known values, choose the correct method, then solve step by step.";
-  const spokenSteps = steps
-    .map((step, idx) => `Step ${idx + 1}. ${step}`)
-    .join(". ");
+  const spokenSteps = steps.map((step, idx) => `Step ${idx + 1}. ${step}`).join(". ");
   const wrap = q.correct_answer
     ? `Final check. The answer is ${q.correct_answer}. Ask yourself if it fits the question.`
     : "Final check. Compare your result with the question requirements and units.";
@@ -738,7 +745,7 @@ function reopenQuestion(item) {
   els.timerDisplay.textContent = "Timer paused for reopened question";
 
   showAnswerOnly();
-  renderSteps(item.steps || []);
+  showWorkedSolution();
   showTutorExplanation();
 }
 

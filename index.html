@@ -21,11 +21,11 @@
         <h2>Student (Optional account)</h2>
         <form id="signin-form">
           <label for="student-name">Student name</label>
-          <input id="student-name" type="text" placeholder="e.g. Maya" required />
+          <input id="student-name" type="text" placeholder="e.g. Maya" />
           <label for="student-email">Email</label>
-          <input id="student-email" type="email" placeholder="you@example.com" required />
+          <input id="student-email" type="email" placeholder="you@example.com" />
           <label for="student-password">Password</label>
-          <input id="student-password" type="password" minlength="8" required />
+          <input id="student-password" type="password" minlength="8" />
           <div class="actions">
             <button type="submit">Sign in</button>
             <button id="guest-btn" type="button" class="secondary">Use without sign-in</button>
@@ -43,8 +43,6 @@
             <label for="year">Year</label>
             <select id="year" required>
               <option value="">Select year</option>
-              <option value="7">Year 7</option>
-              <option value="8">Year 8</option>
               <option value="9">Year 9</option>
               <option value="10">Year 10</option>
               <option value="11">Year 11 (GCSE)</option>
@@ -67,6 +65,14 @@
               <option value="mixed">Mixed (foundation + higher)</option>
               <option value="higher">Higher focus</option>
               <option value="foundation">Foundation focus</option>
+            </select>
+
+            <label for="difficulty">Difficulty</label>
+            <select id="difficulty">
+              <option value="adaptive">Adaptive</option>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
             </select>
 
             <label for="focus">Question style</label>
@@ -112,11 +118,6 @@
             </select>
           </div>
 
-          <label class="inline">
-            <input id="add-mode" type="checkbox" />
-            Guided hint steps in detailed explanations
-          </label>
-
           <label for="api-url">Question API URL (optional)</label>
           <input
             id="api-url"
@@ -153,7 +154,6 @@
           <button id="show-answer" type="button" class="secondary">Show final answer only</button>
           <button id="show-solution" type="button" class="secondary">Show worked solution</button>
           <button id="show-explanation" type="button" class="secondary">Explain like a tutor</button>
-          <button id="next-hint" type="button" class="secondary">Next hint step</button>
         </div>
         <p id="answer-only"></p>
         <ol id="solution-steps"></ol>

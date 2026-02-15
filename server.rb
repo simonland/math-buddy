@@ -274,6 +274,7 @@ end
 
 LOCAL_TEMPLATES = [
   {
+    key: "alg_linear_1",
     topic: "Algebra",
     type: "core",
     tier: "foundation",
@@ -295,6 +296,7 @@ LOCAL_TEMPLATES = [
     end
   },
   {
+    key: "pct_discount_1",
     topic: "Percentages",
     type: "word",
     tier: "foundation",
@@ -316,6 +318,7 @@ LOCAL_TEMPLATES = [
     end
   },
   {
+    key: "ratio_share_1",
     topic: "Ratio",
     type: "word",
     tier: "foundation",
@@ -338,6 +341,7 @@ LOCAL_TEMPLATES = [
     end
   },
   {
+    key: "area_triangle_1",
     topic: "Area",
     type: "core",
     tier: "foundation",
@@ -358,6 +362,7 @@ LOCAL_TEMPLATES = [
     end
   },
   {
+    key: "prob_fraction_1",
     topic: "Probability",
     type: "word",
     tier: "foundation",
@@ -378,6 +383,7 @@ LOCAL_TEMPLATES = [
     end
   },
   {
+    key: "frac_add_1",
     topic: "Fractions",
     type: "core",
     tier: "foundation",
@@ -406,6 +412,7 @@ LOCAL_TEMPLATES = [
     end
   },
   {
+    key: "seq_arithmetic_1",
     topic: "Sequences",
     type: "core",
     tier: "foundation",
@@ -428,6 +435,7 @@ LOCAL_TEMPLATES = [
     end
   },
   {
+    key: "pythag_hyp_1",
     topic: "Pythagoras",
     type: "core",
     tier: "foundation",
@@ -449,6 +457,7 @@ LOCAL_TEMPLATES = [
     end
   },
   {
+    key: "ineq_linear_1",
     topic: "Inequalities",
     type: "core",
     tier: "foundation",
@@ -471,6 +480,7 @@ LOCAL_TEMPLATES = [
     end
   },
   {
+    key: "graph_linear_sub_1",
     topic: "Linear Graphs",
     type: "core",
     tier: "foundation",
@@ -493,6 +503,7 @@ LOCAL_TEMPLATES = [
     end
   },
   {
+    key: "simul_elim_1",
     topic: "Simultaneous Equations",
     type: "core",
     tier: "higher",
@@ -519,6 +530,7 @@ LOCAL_TEMPLATES = [
     end
   },
   {
+    key: "quad_factor_1",
     topic: "Quadratics",
     type: "core",
     tier: "higher",
@@ -526,6 +538,7 @@ LOCAL_TEMPLATES = [
     build: lambda do |_difficulty|
       p = rand(2..6)
       q = rand(2..8)
+      q = rand(2..8) while q == p
       sum = p + q
       product = p * q
       {
@@ -541,6 +554,7 @@ LOCAL_TEMPLATES = [
     end
   },
   {
+    key: "trig_soh_1",
     topic: "Trigonometry",
     type: "word",
     tier: "higher",
@@ -563,6 +577,7 @@ LOCAL_TEMPLATES = [
     end
   },
   {
+    key: "circle_centre_arc_1",
     topic: "Circle Theorems",
     type: "word",
     tier: "higher",
@@ -582,7 +597,78 @@ LOCAL_TEMPLATES = [
       }
     end
   }
-].freeze
+]
+
+LOCAL_TEMPLATES.concat(
+  [
+    {
+      key: "alg_brackets_1",
+      topic: "Algebra",
+      type: "core",
+      tier: "foundation",
+      min_year: 9,
+      build: lambda do |_difficulty|
+        a = rand(2..6)
+        b = rand(1..7)
+        x = rand(2..9)
+        rhs = a * (x + b)
+        prompt = "Solve: #{a}(x + #{b}) = #{rhs}"
+        {
+          prompt: prompt,
+          answer: x.to_s,
+          steps: [
+            "Expand bracket: #{a}x + #{a * b} = #{a * x + a * b}.",
+            "Rearrange to isolate x.",
+            "x = #{x}."
+          ],
+          explanation: "Expand the bracket first, then solve the resulting linear equation."
+        }
+      end
+    },
+    {
+      key: "pct_increase_1",
+      topic: "Percentages",
+      type: "word",
+      tier: "foundation",
+      min_year: 9,
+      build: lambda do |_difficulty|
+        amount = rand(40..220)
+        pct = [5, 10, 15, 20, 25].sample
+        result = (amount * (1 + pct / 100.0)).round(2)
+        {
+          prompt: "A value of £#{amount} increases by #{pct}%. What is the new value?",
+          answer: format("%.2f", result),
+          steps: [
+            "Multiplier = 1 + #{pct}/100 = #{(1 + pct / 100.0).round(2)}.",
+            "New value = #{amount} x #{(1 + pct / 100.0).round(2)} = #{result}."
+          ],
+          explanation: "Use percentage multiplier for increase problems."
+        }
+      end
+    },
+    {
+      key: "quad_complete_square_1",
+      topic: "Quadratics",
+      type: "core",
+      tier: "higher",
+      min_year: 11,
+      build: lambda do |_difficulty|
+        h = rand(2..7)
+        k = rand(1..8)
+        {
+          prompt: "Solve by completing the square: x² - #{2 * h}x + #{(h * h) - k} = 0",
+          answer: "#{h - Math.sqrt(k).round(3)} or #{h + Math.sqrt(k).round(3)}",
+          steps: [
+            "Rewrite as (x - #{h})² - #{k} = 0.",
+            "(x - #{h})² = #{k}.",
+            "x = #{h} ± √#{k}."
+          ],
+          explanation: "Complete the square to convert to a perfect square form."
+        }
+      end
+    }
+  ]
+).freeze
 
 def topic_accuracy(user_id)
   rows = db.execute(
@@ -603,14 +689,17 @@ end
 
 def choose_topic_for_user(user_id, topics)
   uniq_topics = topics.uniq
+  return "Algebra" if uniq_topics.empty?
   acc = topic_accuracy(user_id)
+  recent_wrong = recent_wrong_counts(user_id, 20)
   weighted = uniq_topics.map do |topic|
     accuracy = acc[topic]
-    if accuracy.nil?
-      3
-    else
-      [[(1.0 - accuracy) * 7, 1].max.round, 1].max
-    end
+    base = if accuracy.nil?
+             3
+           else
+             [[(1.0 - accuracy) * 7, 1].max.round, 1].max
+           end
+    base + (recent_wrong[topic] || 0) * 2
   end
   total = weighted.sum
   roll = rand * total
@@ -639,7 +728,70 @@ def weakest_topic(user_id)
   end&.fetch("topic", nil)
 end
 
-def adaptive_difficulty(user_id, mode, tier)
+def recent_wrong_counts(user_id, limit = 20)
+  rows = db.execute(
+    "SELECT topic, COUNT(*) AS wrong_count
+     FROM (
+       SELECT topic FROM attempts
+       WHERE user_id = ? AND correct = 0
+       ORDER BY id DESC
+       LIMIT ?
+     )
+     GROUP BY topic",
+    [user_id, limit]
+  )
+  result = {}
+  rows.each { |r| result[r["topic"]] = r["wrong_count"].to_i }
+  result
+end
+
+def recent_template_keys(user_id, limit = 10)
+  rows = db.execute(
+    "SELECT payload_json FROM served_questions WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
+    [user_id, limit]
+  )
+  keys = []
+  rows.each do |row|
+    begin
+      payload = JSON.parse(row["payload_json"])
+      keys << payload["template_key"] if payload["template_key"].to_s != ""
+    rescue JSON::ParserError
+      next
+    end
+  end
+  keys
+end
+
+def prompt_fingerprint(prompt)
+  prompt.to_s.downcase.gsub(/\d+(\.\d+)?/, "#").gsub(/\s+/, " ").strip
+end
+
+def recent_prompt_fingerprints(user_id, limit = 12)
+  rows = db.execute(
+    "SELECT payload_json FROM served_questions WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
+    [user_id, limit]
+  )
+  fps = []
+  rows.each do |row|
+    begin
+      payload = JSON.parse(row["payload_json"])
+      fps << prompt_fingerprint(payload["prompt"])
+    rescue JSON::ParserError
+      next
+    end
+  end
+  fps
+end
+
+def adaptive_difficulty(user_id, mode, tier, difficulty_pref)
+  if difficulty_pref == "low"
+    return 1
+  elsif difficulty_pref == "medium"
+    return tier == "higher" ? 2 : 2
+  elsif difficulty_pref == "high"
+    return tier == "foundation" ? 2 : 4
+  end
+
   row = db.get_first_row(
     "SELECT SUM(correct) AS correct_count, COUNT(*) AS attempts FROM attempts WHERE user_id = ?",
     [user_id]
@@ -666,8 +818,9 @@ def recommended_seconds(question)
   base
 end
 
-def next_question_for(user_id:, year:, subject:, focus:, mode:, tier:, topic:, question_api_url: "")
-  difficulty = adaptive_difficulty(user_id, mode, tier)
+def next_question_for(user_id:, year:, subject:, focus:, mode:, tier:, topic:, difficulty_pref:, question_api_url: "")
+  year = [[year.to_i, 9].max, 11].min
+  difficulty = adaptive_difficulty(user_id, mode, tier, difficulty_pref)
   sources = load_question_sources
   unless question_api_url.to_s.strip.empty?
     sources = [{ "url" => question_api_url.to_s.strip }] + sources
@@ -687,14 +840,28 @@ def next_question_for(user_id:, year:, subject:, focus:, mode:, tier:, topic:, q
   elsif tier == "higher"
     local_candidates = local_candidates.select { |t| t[:tier] != "foundation" }
   end
+  requested_topic = topic
   local_candidates = local_candidates.select { |t| t[:topic] == topic } unless topic == "mixed"
+  topic_fallback = false
+  if local_candidates.empty?
+    topic_fallback = (requested_topic != "mixed")
+    local_candidates = LOCAL_TEMPLATES.select { |t| t[:min_year] <= year.to_i }
+    local_candidates = local_candidates.select { |t| t[:tier] != "higher" } if tier == "foundation"
+    local_candidates = local_candidates.select { |t| t[:tier] != "foundation" } if tier == "higher"
+  end
   topics = local_candidates.map { |t| t[:topic] } + filtered_external.map { |q| q[:topic] }
   chosen_topic = choose_topic_for_user(user_id, topics)
   weak = weakest_topic(user_id)
+  recent_wrong = recent_wrong_counts(user_id, 20)
+  hot_wrong_topic = recent_wrong.max_by { |_k, v| v }&.first
+  chosen_topic = hot_wrong_topic if hot_wrong_topic && topics.include?(hot_wrong_topic) && rand < 0.5
   chosen_topic = weak if weak && topics.include?(weak) && rand < 0.35
 
   external_pool = filtered_external.select { |q| q[:topic] == chosen_topic }
   local_pool = local_candidates.select { |t| t[:topic] == chosen_topic }
+  seen_keys = recent_template_keys(user_id, 8)
+  last_key = seen_keys.first
+  seen_fps = recent_prompt_fingerprints(user_id, 12)
 
   if focus == "word"
     external_pool = external_pool.select { |q| q[:type] == "word" }
@@ -703,6 +870,17 @@ def next_question_for(user_id:, year:, subject:, focus:, mode:, tier:, topic:, q
     external_pool = external_pool.select { |q| q[:type] == "core" }
     local_pool = local_pool.select { |t| t[:type] == "core" }
   end
+  unless local_pool.empty?
+    filtered_pool = local_pool.reject { |t| seen_keys.include?(t[:key]) }
+    if filtered_pool.empty?
+      filtered_pool = local_pool.reject { |t| t[:key] == last_key }
+    end
+    local_pool = filtered_pool.empty? ? local_pool : filtered_pool
+  end
+
+  filtered_external_pool = external_pool.reject { |q| seen_fps.include?(prompt_fingerprint(q[:prompt])) }
+  external_pool = filtered_external_pool unless filtered_external_pool.empty?
+  local_pool = local_candidates if local_pool.empty?
 
   chosen =
     if !external_pool.empty? && rand < 0.65
@@ -712,6 +890,7 @@ def next_question_for(user_id:, year:, subject:, focus:, mode:, tier:, topic:, q
         answer: q[:answer].to_s,
         topic: q[:topic],
         type: q[:type],
+        template_key: "external_#{Digest::SHA1.hexdigest(prompt_fingerprint(q[:prompt]))[0, 12]}",
         tier: q[:tier] || tier,
         difficulty: q[:difficulty].to_i > 0 ? q[:difficulty].to_i : difficulty,
         steps: q[:steps].empty? ? ["No steps supplied by source."] : q[:steps],
@@ -725,6 +904,7 @@ def next_question_for(user_id:, year:, subject:, focus:, mode:, tier:, topic:, q
         answer: built[:answer].to_s,
         topic: template[:topic],
         type: template[:type],
+        template_key: template[:key],
         tier: template[:tier],
         difficulty: difficulty,
         steps: built[:steps],
@@ -734,8 +914,12 @@ def next_question_for(user_id:, year:, subject:, focus:, mode:, tier:, topic:, q
 
   chosen[:recommended_seconds] = recommended_seconds(chosen)
   chosen[:focus_reason] =
-    if topic != "mixed"
+    if topic_fallback
+      "Requested topic is not available for year #{year} and tier #{tier}, so a close GCSE topic was chosen."
+    elsif topic != "mixed"
       "Topic focus: #{topic}. Difficulty still adapts to progress."
+    elsif hot_wrong_topic && hot_wrong_topic == chosen[:topic]
+      "Learning focus: we selected #{chosen[:topic]} because recent mistakes were concentrated there."
     elsif weak && weak == chosen[:topic]
       "Adaptive focus: practicing #{chosen[:topic]} because recent accuracy is lower there."
     else
@@ -1105,15 +1289,17 @@ server.mount_proc("/api/questions/next") do |req, res|
   mode = req.query["mode"].to_s
   tier = req.query["tier"].to_s
   topic = req.query["topic"].to_s
+  difficulty_pref = req.query["difficulty"].to_s
   settings = get_settings(user[:id])
 
-  if year <= 0 || subject.empty?
-    next json(res, 422, { error: "year and subject are required" })
+  if ![9, 10, 11].include?(year) || subject.empty?
+    next json(res, 422, { error: "year must be 9, 10, or 11, and subject is required" })
   end
   focus = "mixed" unless %w[mixed word core].include?(focus)
   mode = "practice" unless %w[practice exam].include?(mode)
   tier = "mixed" unless %w[mixed foundation higher].include?(tier)
   topic = "mixed" if topic.empty?
+  difficulty_pref = "adaptive" unless %w[adaptive low medium high].include?(difficulty_pref)
 
   question = next_question_for(
     user_id: user[:id],
@@ -1123,6 +1309,7 @@ server.mount_proc("/api/questions/next") do |req, res|
     mode: mode,
     tier: tier,
     topic: topic,
+    difficulty_pref: difficulty_pref,
     question_api_url: settings[:question_api_url]
   )
   served_id = save_served_question!(user[:id], question)
@@ -1174,7 +1361,12 @@ server.mount_proc("/api/attempts") do |req, res|
       correct_answer: question["answer"],
       steps: question["steps"],
       explanation: question["explanation"],
-      progress: progress_payload(user[:id])
+      progress: progress_payload(user[:id]),
+      learning_note: begin
+        p = progress_payload(user[:id])
+        weak = p[:weak_topics] || []
+        weak.empty? ? "Learning update: building baseline across topics." : "Learning update: extra focus next on #{weak.join(', ')}."
+      end
     }
   )
 end

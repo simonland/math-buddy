@@ -5,11 +5,13 @@ A shareable GCSE-style maths learning app with:
 - optional account sign-in (`name + email + password`)
 - backend storage in SQLite
 - adaptive question selection based on weak topics
+- year-scoped GCSE practice for Years 9, 10, and 11
 - GCSE tier targeting (`foundation`, `higher`, or `mixed`)
+- difficulty selection (`low`, `medium`, `high`, or `adaptive`)
 - practice + exam modes
 - timer controls
-- guided hint-based learning support
-- worked solutions + tutor explanations + voice playback
+- full worked solutions + tutor explanations + visual aids
+- voice tutor explanations
 - voice tutor narration (strategy + steps + final check)
 - recent question history (last 5) with reopen
 - optional online question source integration
